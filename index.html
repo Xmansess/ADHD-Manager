@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ADHD Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+    <style>
+      body {
+        font-family: 'Inter', sans-serif;
+      }
+      @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+      .animate-fade-in {
+        animation: fadeIn 0.3s ease-out;
+      }
+      
+      @keyframes checkbox-pop {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.25); }
+        100% { transform: scale(1); }
+      }
+      .subtask-checkbox:checked {
+        animation: checkbox-pop 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      }
+      
+      :root {
+        /* Base Colors (Light) */
+        --color-primary: #6366f1;
+        --color-primary-hover: #4f46e5;
+        --color-primary-focus: #818cf8;
+        --color-primary-bg: #eef2ff;
+        --color-primary-text-on-bg: #3730a3;
+
+        --color-background: #f9fafb;
+        --color-surface: #ffffff;
+        --color-surface-secondary: #f3f4f6;
+
+        --color-text-primary: #111827;
+        --color-text-secondary: #6b7280;
+        --color-text-on-primary: #ffffff;
+
+        --color-border: #e5e7eb;
+        --color-success: #10b981;
+        
+        /* Kanban Status Colors */
+        --color-todo-bg: #e0e7ff; /* indigo-100 */
+        --color-todo-text: #3730a3; /* indigo-800 */
+        --color-todo-border: #6366f1; /* indigo-500 */
+        --color-inprogress-bg: #fef3c7; /* amber-100 */
+        --color-inprogress-text: #92400e; /* amber-800 */
+        --color-inprogress-border: #f59e0b; /* amber-500 */
+        --color-done-bg: #d1fae5; /* emerald-100 */
+        --color-done-text: #065f46; /* emerald-800 */
+        --color-done-border: #10b981; /* emerald-500 */
+        --color-custom-bg: #f3f4f6; /* gray-100 */
+        --color-custom-text: #4b5563; /* gray-600 */
+        --color-custom-border: #9ca3af; /* gray-400 */
+      }
+
+      html.dark {
+        /* Base Colors (Dark) */
+        --color-primary: var(--dark-color-primary, #818cf8);
+        --color-primary-hover: var(--dark-color-primary-hover, #a5b4fc);
+        --color-primary-focus: var(--dark-color-primary-focus, #6366f1);
+        --color-primary-bg: var(--dark-color-primary-bg, rgba(67, 56, 202, 0.2));
+        --color-primary-text-on-bg: var(--dark-color-primary-text-on-bg, #c7d2fe);
+        
+        --color-background: var(--dark-color-background, #111827);
+        --color-surface: var(--dark-color-surface, #1f2937);
+        --color-surface-secondary: var(--dark-color-surface-secondary, #374151);
+        
+        --color-text-primary: var(--dark-color-text-primary, #f9fafb);
+        --color-text-secondary: var(--dark-color-text-secondary, #9ca3af);
+        --color-text-on-primary: var(--dark-color-text-on-primary, #ffffff);
+        
+        --color-border: var(--dark-color-border, #374151);
+        --color-success: #34d399;
+
+        /* Kanban Status Colors (Dark) */
+        --color-todo-bg: rgba(49, 46, 129, 0.5); /* indigo-900/50 */
+        --color-todo-text: #a5b4fc; /* indigo-300 */
+        --color-todo-border: #818cf8; /* indigo-400 */
+        --color-inprogress-bg: rgba(120, 53, 15, 0.5); /* amber-900/50 */
+        --color-inprogress-text: #fcd34d; /* amber-300 */
+        --color-inprogress-border: #fbbf24; /* amber-400 */
+        --color-done-bg: rgba(6, 78, 59, 0.5); /* emerald-900/50 */
+        --color-done-text: #6ee7b7; /* emerald-300 */
+        --color-done-border: #34d399; /* emerald-400 */
+        --color-custom-bg: rgba(55, 65, 81, 0.5); /* gray-700/50 */
+        --color-custom-text: #d1d5db; /* gray-300 */
+        --color-custom-border: #6b7280; /* gray-500 */
+      }
+      
+      .modal-overlay {
+          position: fixed;
+          inset: 0;
+          background-color: rgba(0, 0, 0, 0.5);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          z-index: 50;
+          backdrop-filter: blur(4px);
+      }
+      .modal-content {
+          background-color: var(--color-surface);
+          padding: 2rem;
+          border-radius: 1rem;
+          box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+          max-width: 90%;
+          width: 450px;
+      }
+
+    </style>
+  <script type="importmap">
+{
+  "imports": {
+    "react/": "https://aistudiocdn.com/react@^19.2.0/",
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "@google/genai": "https://aistudiocdn.com/@google/genai@^1.29.0"
+  }
+}
+</script>
+</head>
+  <body class="bg-[--color-background]">
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+  </body>
+</html>

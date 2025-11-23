@@ -1,0 +1,5 @@
+{
+  "name": "ADHD Manager",
+  "description": "A visually calm and intuitive Kanban board designed to help individuals with ADHD manage tasks effectively. It uses the Gemini API to break down large tasks into manageable sub-tasks, reducing overwhelm and promoting focus.",
+  "requestFramePermissions": []
+}
