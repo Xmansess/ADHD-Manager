@@ -1,4 +1,3 @@
-
 import React, { useMemo } from 'react';
 import { Transaction, BudgetPlan, Currency } from '../types';
 import { FoodIcon, HomeIcon, ClothesIcon, EntertainmentIcon, TrashIcon, GiftIcon, TagIcon } from './Icons';
@@ -66,12 +65,12 @@ export const SpendingBreakdown: React.FC<SpendingBreakdownProps> = ({ plan, tran
     const allCategories = Array.from(new Set([...categories, ...Object.keys(monthlySpending)]));
 
     // Calculate Grand Totals
-    const totalPlanned = allCategories.reduce((acc, category) => {
+    const totalPlanned = allCategories.reduce<number>((acc, category) => {
         const amount = category === 'Food' ? (plan[category] || 0) * getDaysInMonth() : (plan[category] || 0);
         return acc + amount;
     }, 0);
 
-    const totalActual = Object.values(monthlySpending).reduce((acc, data) => acc + data.total, 0);
+    const totalActual = Object.values(monthlySpending).reduce<number>((acc, data) => acc + data.total, 0);
     const totalPercentage = totalPlanned > 0 ? (totalActual / totalPlanned) * 100 : 0;
     const remaining = Math.max(0, totalPlanned - totalActual);
 

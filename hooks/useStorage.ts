@@ -13,29 +13,34 @@ export function useStorage<T>(key: string, initialValue: T) {
     // 1. Load Data on Mount
     useEffect(() => {
         const loadData = async () => {
+            let loaded = false;
             try {
                 // Try fetching from server
                 const response = await fetch(`/api/data/${key}`);
                 if (response.ok) {
                     const serverData = await response.json();
-                    if (serverData !== null) {
+                    if (serverData !== null && serverData !== undefined) {
                         setData(serverData);
-                        setIsLoaded(true);
-                        return;
+                        loaded = true;
                     }
                 }
             } catch (e) {
                 // Ignore network errors, proceed to local storage
             }
 
-            // Fallback to LocalStorage
-            try {
-                const localData = localStorage.getItem(key);
-                if (localData) {
-                    setData(JSON.parse(localData));
+            if (!loaded) {
+                // Fallback to LocalStorage
+                try {
+                    const localData = localStorage.getItem(key);
+                    if (localData) {
+                        const parsed = JSON.parse(localData);
+                        if (parsed !== null && parsed !== undefined) {
+                            setData(parsed);
+                        }
+                    }
+                } catch (e) {
+                    console.error("Local storage parse error", e);
                 }
-            } catch (e) {
-                console.error("Local storage parse error", e);
             }
             setIsLoaded(true);
         };

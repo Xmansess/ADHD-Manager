@@ -100,3 +100,14 @@ export interface Habit {
 
 // Maps a date string 'YYYY-MM-DD' to an array of completed habit IDs
 export type HabitCompletions = Record<string, string[]>;
+
+export interface BackupData {
+    tasks: Task[];
+    columns: Column[];
+    budgetState: BudgetState;
+    transactions: Transaction[];
+    habits: Habit[];
+    habitCompletions: HabitCompletions;
+    theme: string;
+    timestamp: number;
+}

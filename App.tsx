@@ -1,10 +1,9 @@
 
-
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Board } from './components/Board';
 import { AddTaskForm } from './components/AddTaskForm';
 import { Header } from './components/Header';
-import { Task, TaskStatus, TimerState, DEFAULT_COLUMNS, TaskPriority, Column } from './types';
+import { Task, TaskStatus, TimerState, DEFAULT_COLUMNS, TaskPriority, Column, BudgetState, Transaction, Habit, HabitCompletions, BackupData } from './types';
 import { FocusMode } from './components/FocusMode';
 import { Confetti } from './components/Confetti';
 import { MiniTimer } from './components/MiniTimer';
@@ -14,6 +13,8 @@ import { BudgetTracker } from './components/BudgetTracker';
 import { HabitTracker } from './components/HabitTracker';
 import { EditTaskModal } from './components/EditTaskModal';
 import { useStorage } from './hooks/useStorage';
+import { telegramService } from './services/telegramService';
+import { useTheme } from './contexts/ThemeContext';
 
 const WIP_LIMIT = 3;
 
@@ -27,12 +28,26 @@ const initialTimerState: TimerState = {
   lastTick: null,
 };
 
+const DEFAULT_BUDGET_STATE: BudgetState = {
+    isSetup: false,
+    currentBalance: 0,
+    totalSavings: 0,
+    currency: 'USD',
+    income: { amount: 2000, dayOfMonth: 1 },
+    categories: [],
+    plan: {},
+    lastIncomeAppliedMonth: null
+};
 
 const App: React.FC = () => {
   // Use custom hook for persistent storage
   const [tasks, setTasks, tasksLoaded] = useStorage<Task[]>('adhdManagerTasks', []);
   // We now store Column[] instead of string[]
   const [columns, setColumns, columnsLoaded] = useStorage<Column[]>('adhdManagerColumns', DEFAULT_COLUMNS);
+  const [budgetState, setBudgetState] = useStorage<BudgetState>('adhdManagerBudgetState', DEFAULT_BUDGET_STATE);
+  const [transactions, setTransactions] = useStorage<Transaction[]>('adhdManagerTransactions', []);
+  const [habits, setHabits] = useStorage<Habit[]>('adhdManagerHabits', []);
+  const [habitCompletions, setHabitCompletions] = useStorage<HabitCompletions>('adhdManagerHabitCompletions', {});
   
   // Legacy support state (to read old 'statuses' key if 'columns' doesn't exist yet)
   const [legacyStatuses, setLegacyStatuses] = useStorage<string[]>('adhdManagerStatuses', []);
@@ -47,12 +62,94 @@ const App: React.FC = () => {
   const [pendingMove, setPendingMove] = useState<{ task: Task; newStatus: TaskStatus } | null>(null);
   const [view, setView] = useState<'tasks' | 'budget' | 'habits'>('tasks');
 
+  // Backup State
+  const [backupStatus, setBackupStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [lastBackupHash, setLastBackupHash] = useState<string>('');
+  const { theme, setTheme } = useTheme();
+
   // Ref to access current state in intervals without dependency loops
   const timerStateRef = useRef(timerState);
   
   useEffect(() => {
     timerStateRef.current = timerState;
   }, [timerState]);
+
+  // --- TELEGRAM RESTORE ON MOUNT ---
+  useEffect(() => {
+      const restoreFromTelegram = async () => {
+          console.log("Checking for cloud backup...");
+          const backupData = await telegramService.getLatestBackup();
+          if (backupData) {
+              console.log("Backup found, checking timestamps...");
+              
+              setTasks(backupData.tasks || []);
+              setColumns(backupData.columns || DEFAULT_COLUMNS);
+              // Safe merge for budget state
+              setBudgetState({
+                  ...DEFAULT_BUDGET_STATE,
+                  ...(backupData.budgetState || {})
+              });
+              setTransactions(backupData.transactions || []);
+              setHabits(backupData.habits || []);
+              setHabitCompletions(backupData.habitCompletions || {});
+              if(backupData.theme) setTheme(backupData.theme as any);
+              
+              setLastBackupHash(JSON.stringify(backupData));
+              setBackupStatus('saved');
+              console.log("Restored from Cloud.");
+          }
+      };
+      
+      // Run once on mount
+      restoreFromTelegram();
+  }, []); // Empty dependency array = run once
+
+  // --- TELEGRAM AUTO BACKUP ---
+  const performBackup = useCallback(async () => {
+      // Gather current data
+      const currentData: BackupData = {
+          tasks,
+          columns,
+          budgetState,
+          transactions,
+          habits,
+          habitCompletions,
+          theme,
+          timestamp: Date.now()
+      };
+
+      const currentHash = JSON.stringify({ ...currentData, timestamp: 0 }); // Exclude timestamp from hash comparison
+      const lastHash = lastBackupHash ? JSON.parse(lastBackupHash) : null;
+      const lastHashNormalized = lastHash ? JSON.stringify({ ...lastHash, timestamp: 0 }) : '';
+
+      if (currentHash === lastHashNormalized) {
+          // No changes detected
+          return; 
+      }
+
+      setBackupStatus('saving');
+      console.log("Backing up to Telegram...");
+      const messageId = await telegramService.uploadBackup(currentData);
+      
+      if (messageId) {
+          await telegramService.pinMessage(messageId);
+          setLastBackupHash(JSON.stringify(currentData));
+          setBackupStatus('saved');
+          setTimeout(() => setBackupStatus('idle'), 3000); // Reset status after 3s
+      } else {
+          setBackupStatus('error');
+      }
+  }, [tasks, columns, budgetState, transactions, habits, habitCompletions, theme, lastBackupHash]);
+
+  // Interval for Auto-Backup (every 5 minutes)
+  useEffect(() => {
+      const intervalId = setInterval(() => {
+          performBackup();
+      }, 5 * 60 * 1000); // 5 minutes
+
+      return () => clearInterval(intervalId);
+  }, [performBackup]);
+
 
   // --- MIGRATION LOGIC ---
   useEffect(() => {
@@ -94,15 +191,7 @@ const App: React.FC = () => {
   // Migration for Columns: Convert string[] statuses to Column[]
   useEffect(() => {
       if (columnsLoaded && legacyStatuses && legacyStatuses.length > 0) {
-          // If we have legacy statuses but the new columns might be default or empty, let's check
-          // Simple check: If 'columns' is just the default 3 but legacy has more, or if legacy exists and we want to migrate once.
-          // Better check: If we haven't migrated yet (we can check a flag or just see if the data matches)
-          
-          // Actually, 'useStorage' initializes with DEFAULT_COLUMNS. 
-          // If the user had custom columns in 'statuses', we want to preserve them.
-          
           const hasCustomLegacy = legacyStatuses.some(s => !['To Do', 'In Progress', 'Done'].includes(s));
-          // If columns are exactly the default, but legacy has custom stuff, let's migrate.
           const isColumnsDefault = columns.length === 3 && columns.every(c => c.isDefault);
 
           if (hasCustomLegacy && isColumnsDefault) {
@@ -118,7 +207,6 @@ const App: React.FC = () => {
                   };
               });
               setColumns(newCols);
-              // Clear legacy to prevent re-running
               setLegacyStatuses([]);
           }
       }
@@ -509,7 +597,12 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen text-[--color-text-primary] transition-colors duration-300">
-      <Header view={view} setView={setView} />
+      <Header 
+        view={view} 
+        setView={setView} 
+        onManualBackup={performBackup}
+        backupStatus={backupStatus}
+      />
       <main className="p-4 sm:p-6 lg:p-8">
         {renderView()}
       </main>

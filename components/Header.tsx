@@ -1,5 +1,6 @@
+
 import React, { useState } from 'react';
-import { BrainIcon, WalletIcon, FlameIcon } from './Icons';
+import { BrainIcon, WalletIcon, FlameIcon, CloudIcon, CloudUploadIcon, CloudCheckIcon } from './Icons';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { SettingsModal } from './SettingsModal';
 
@@ -8,9 +9,11 @@ type View = 'tasks' | 'budget' | 'habits';
 interface HeaderProps {
     view: View;
     setView: (view: View) => void;
+    onManualBackup: () => void;
+    backupStatus: 'idle' | 'saving' | 'saved' | 'error';
 }
 
-export const Header: React.FC<HeaderProps> = ({ view, setView }) => {
+export const Header: React.FC<HeaderProps> = ({ view, setView, onManualBackup, backupStatus }) => {
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     
     const navButtonClasses = (buttonView: View) => 
@@ -19,6 +22,13 @@ export const Header: React.FC<HeaderProps> = ({ view, setView }) => {
                 ? 'bg-[--color-primary] text-[--color-text-on-primary]'
                 : 'text-[--color-text-secondary] hover:bg-[--color-surface-secondary]'
         }`;
+
+    const renderCloudIcon = () => {
+        if (backupStatus === 'saving') return <div className="animate-bounce"><CloudUploadIcon /></div>;
+        if (backupStatus === 'saved') return <span className="text-green-500"><CloudCheckIcon /></span>;
+        if (backupStatus === 'error') return <span className="text-red-500"><CloudIcon /></span>;
+        return <CloudIcon />;
+    };
 
     return (
         <>
@@ -50,6 +60,14 @@ export const Header: React.FC<HeaderProps> = ({ view, setView }) => {
                              <button onClick={() => setView('budget')} className={`p-2 rounded-full ${view === 'budget' ? 'bg-[--color-primary] text-white' : 'text-gray-500'}`}><WalletIcon /></button>
                              <button onClick={() => setView('habits')} className={`p-2 rounded-full ${view === 'habits' ? 'bg-[--color-primary] text-white' : 'text-gray-500'}`}><FlameIcon /></button>
                         </div>
+                        
+                        <button
+                            onClick={onManualBackup}
+                            className="p-2 text-[--color-text-secondary] hover:bg-[--color-surface-secondary] rounded-full transition-colors"
+                            title={backupStatus === 'saved' ? "Synced with Telegram" : "Backup to Telegram"}
+                        >
+                           {renderCloudIcon()}
+                        </button>
 
                         <ThemeSwitcher />
                         

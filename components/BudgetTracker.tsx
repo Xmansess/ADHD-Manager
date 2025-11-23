@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { Transaction, BudgetState, BudgetPlan, IncomeSettings, Currency, DEFAULT_CATEGORIES } from '../types';
 import { AddExpenseForm } from './AddExpenseForm';
@@ -79,7 +80,7 @@ export const BudgetTracker: React.FC = () => {
 
     // Core logic for monthly income and savings rollover
     useEffect(() => {
-        if (!budgetLoaded) return;
+        if (!budgetLoaded || !budgetState) return;
 
         const today = new Date();
         const currentMonthYear = `${today.getFullYear()}-${today.getMonth()}`;
@@ -101,7 +102,7 @@ export const BudgetTracker: React.FC = () => {
                 });
             }
         }
-    }, [budgetState.isSetup, budgetState.income.dayOfMonth, budgetState.lastIncomeAppliedMonth, budgetLoaded, setBudgetState]);
+    }, [budgetState?.isSetup, budgetState?.income?.dayOfMonth, budgetState?.lastIncomeAppliedMonth, budgetLoaded, setBudgetState]);
     
     const handleSetupComplete = (initialBalance: number, income: IncomeSettings, currency: Currency) => {
         const today = new Date();
@@ -175,7 +176,7 @@ export const BudgetTracker: React.FC = () => {
         setIsSettingsModalOpen(false);
     };
 
-    if (!budgetLoaded) {
+    if (!budgetLoaded || !budgetState) {
         return <div className="p-8 text-center text-[--color-text-secondary]">Loading budget...</div>;
     }
 
