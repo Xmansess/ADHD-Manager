@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Transaction, BudgetState, BudgetPlan, IncomeSettings, Currency, DEFAULT_CATEGORIES } from '../types';
 import { AddExpenseForm } from './AddExpenseForm';
@@ -7,9 +6,9 @@ import { BudgetDashboard } from './BudgetDashboard';
 import { BudgetPlanning } from './BudgetPlanning';
 import { SpendingBreakdown } from './SpendingBreakdown';
 import { BudgetSettingsModal } from './BudgetSettingsModal';
+import { useStorage } from '../hooks/useStorage';
 
 // --- CURRENCY UTILS ---
-// Placed here to avoid creating new files and circular dependencies.
 export const supportedCurrencies: { code: Currency, name: string }[] = [
     { code: 'USD', name: 'United States Dollar' },
     { code: 'EUR', name: 'Euro' },
@@ -74,47 +73,14 @@ const determineLastAppliedMonth = (today: Date, incomeDay: number): string => {
 
 
 export const BudgetTracker: React.FC = () => {
-    const [budgetState, setBudgetState] = useState<BudgetState>(initialBudgetState);
-    const [transactions, setTransactions] = useState<Transaction[]>([]);
+    const [budgetState, setBudgetState, budgetLoaded] = useStorage<BudgetState>('adhdManagerBudgetState', initialBudgetState);
+    const [transactions, setTransactions] = useStorage<Transaction[]>('adhdManagerTransactions', []);
     const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-
-    // Load state from localStorage on initial render
-    useEffect(() => {
-        try {
-            const savedBudget = localStorage.getItem('adhdManagerBudgetState');
-            if (savedBudget) {
-                const parsedBudget = JSON.parse(savedBudget);
-                // Add default currency if it's missing from old saved state
-                if (!parsedBudget.currency) {
-                    parsedBudget.currency = 'USD';
-                }
-                // Backward compatibility: Add categories if missing
-                if (!parsedBudget.categories) {
-                    parsedBudget.categories = DEFAULT_CATEGORIES;
-                }
-                setBudgetState(parsedBudget);
-            }
-            const savedTransactions = localStorage.getItem('adhdManagerTransactions');
-            if (savedTransactions) {
-                setTransactions(JSON.parse(savedTransactions));
-            }
-        } catch (error) {
-            console.error("Failed to parse data from localStorage", error);
-        }
-    }, []);
-
-    // Persist state to localStorage whenever it changes
-    useEffect(() => {
-        localStorage.setItem('adhdManagerBudgetState', JSON.stringify(budgetState));
-    }, [budgetState]);
-
-    useEffect(() => {
-        localStorage.setItem('adhdManagerTransactions', JSON.stringify(transactions));
-    }, [transactions]);
-
 
     // Core logic for monthly income and savings rollover
     useEffect(() => {
+        if (!budgetLoaded) return;
+
         const today = new Date();
         const currentMonthYear = `${today.getFullYear()}-${today.getMonth()}`;
 
@@ -135,7 +101,7 @@ export const BudgetTracker: React.FC = () => {
                 });
             }
         }
-    }, [budgetState.isSetup, budgetState.income.dayOfMonth, budgetState.lastIncomeAppliedMonth]);
+    }, [budgetState.isSetup, budgetState.income.dayOfMonth, budgetState.lastIncomeAppliedMonth, budgetLoaded, setBudgetState]);
     
     const handleSetupComplete = (initialBalance: number, income: IncomeSettings, currency: Currency) => {
         const today = new Date();
@@ -208,6 +174,10 @@ export const BudgetTracker: React.FC = () => {
         });
         setIsSettingsModalOpen(false);
     };
+
+    if (!budgetLoaded) {
+        return <div className="p-8 text-center text-[--color-text-secondary]">Loading budget...</div>;
+    }
 
     if (!budgetState.isSetup) {
         return <BudgetSetup onSetupComplete={handleSetupComplete} />;

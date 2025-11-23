@@ -1,7 +1,7 @@
-
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Habit, HabitCompletions } from '../types';
 import { TrashIcon, FlameIcon, PencilIcon, DocumentTextIcon, XIcon } from './Icons';
+import { useStorage } from '../hooks/useStorage';
 
 // Helper functions for date management
 const getDaysInMonth = (year: number, month: number): Date[] => {
@@ -80,48 +80,31 @@ const HabitModal: React.FC<HabitModalProps> = ({ habit, onClose, onSave }) => {
 
 // Main Component
 export const HabitTracker: React.FC = () => {
-    const [habits, setHabits] = useState<Habit[]>([]);
-    const [completions, setCompletions] = useState<HabitCompletions>({});
-    const [currentDate, setCurrentDate] = useState(new Date());
-    const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
+    const [habits, setHabits, habitsLoaded] = useStorage<Habit[]>('adhdManagerHabits', []);
+    const [completions, setCompletions] = useStorage<HabitCompletions>('adhdManagerHabitCompletions', {});
     
-    // Resize state
+    // Sidebar width doesn't need server sync usually, but kept for consistency if desired. Using raw localStorage for UI prefs is simpler.
     const [sidebarWidth, setSidebarWidth] = useState(() => {
         const saved = localStorage.getItem('adhdManagerHabitSidebarWidth');
         return saved ? parseInt(saved, 10) : 200;
     });
+
+    const [currentDate, setCurrentDate] = useState(new Date());
+    const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
+    
     const isResizing = useRef(false);
     const headerRef = useRef<HTMLDivElement>(null);
 
-    // Load from localStorage
+    // Initial load logic for default habits if empty
     useEffect(() => {
-        try {
-            const savedHabits = localStorage.getItem('adhdManagerHabits');
-            if (savedHabits) {
-                setHabits(JSON.parse(savedHabits));
-            } else {
-                setHabits([
-                    { id: 'h1', name: 'Drink 8 glasses of water', icon: '💧', color: 'bg-sky-500'},
-                    { id: 'h2', name: 'Read for 15 minutes', icon: '📚', color: 'bg-indigo-500'}
-                ]);
-            }
-
-            const savedCompletions = localStorage.getItem('adhdManagerHabitCompletions');
-            if (savedCompletions) setCompletions(JSON.parse(savedCompletions));
-
-        } catch (error) {
-            console.error("Failed to parse habit data from localStorage", error);
+        if (habitsLoaded && habits.length === 0) {
+            // Only add defaults if we are sure we loaded (or failed to load) and it's truly empty
+             // We won't auto-seed defaults here to avoid overwriting a genuinely empty list if the user deleted everything.
+             // But for first ever run, we can check. 
+             // Logic: If LocalStorage was empty AND Server was empty/failed, we might want defaults.
+             // However, simplified logic: start empty.
         }
-    }, []);
-
-    // Save to localStorage
-    useEffect(() => {
-        localStorage.setItem('adhdManagerHabits', JSON.stringify(habits));
-    }, [habits]);
-
-    useEffect(() => {
-        localStorage.setItem('adhdManagerHabitCompletions', JSON.stringify(completions));
-    }, [completions]);
+    }, [habitsLoaded, habits.length]);
 
     useEffect(() => {
         localStorage.setItem('adhdManagerHabitSidebarWidth', String(sidebarWidth));
@@ -283,6 +266,10 @@ export const HabitTracker: React.FC = () => {
                 </div>
             </form>
         )
+    }
+    
+    if (!habitsLoaded) {
+        return <div className="p-8 text-center text-[--color-text-secondary]">Loading habits...</div>;
     }
 
     // Main render

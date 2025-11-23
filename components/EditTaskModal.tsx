@@ -1,5 +1,7 @@
+
+
 import React, { useState, useEffect } from 'react';
-import { Task } from '../types';
+import { Task, TaskPriority } from '../types';
 import { TomatoIcon, XIcon } from './Icons';
 
 interface EditTaskModalProps {
@@ -13,12 +15,14 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({ task, isOpen, onCl
     const [title, setTitle] = useState(task.title);
     const [description, setDescription] = useState(task.description || '');
     const [estimate, setEstimate] = useState(task.estimatedPomodoros);
+    const [priority, setPriority] = useState<TaskPriority>(task.priority || 3);
 
     useEffect(() => {
         if (isOpen) {
             setTitle(task.title);
             setDescription(task.description || '');
             setEstimate(task.estimatedPomodoros);
+            setPriority(task.priority || 3);
         }
     }, [isOpen, task]);
 
@@ -31,7 +35,8 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({ task, isOpen, onCl
                 ...task,
                 title: title.trim(),
                 description: description.trim(),
-                estimatedPomodoros: estimate
+                estimatedPomodoros: estimate,
+                priority: priority
             });
             onClose();
         }
@@ -59,6 +64,34 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({ task, isOpen, onCl
                         />
                     </div>
 
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                             <label className="block text-sm font-medium text-[--color-text-secondary] mb-1">Priority (1-5)</label>
+                             <select
+                                value={priority}
+                                onChange={(e) => setPriority(Number(e.target.value) as TaskPriority)}
+                                className="w-full bg-[--color-surface-secondary] text-[--color-text-primary] rounded-lg px-4 py-2 border-2 border-transparent focus:border-[--color-primary] focus:outline-none cursor-pointer"
+                             >
+                                 <option value={1}>1 - Highest</option>
+                                 <option value={2}>2 - High</option>
+                                 <option value={3}>3 - Medium</option>
+                                 <option value={4}>4 - Low</option>
+                                 <option value={5}>5 - Lowest</option>
+                             </select>
+                        </div>
+                         <div>
+                            <label className="block text-sm font-medium text-[--color-text-secondary] mb-1">Estimated Pomodoros</label>
+                            <input
+                                type="number"
+                                min="1"
+                                max="10"
+                                value={estimate}
+                                onChange={(e) => setEstimate(parseInt(e.target.value) || 1)}
+                                className="w-full bg-[--color-surface-secondary] text-[--color-text-primary] rounded-lg px-4 py-2 border-2 border-transparent focus:border-[--color-primary] focus:outline-none text-center font-semibold"
+                            />
+                        </div>
+                    </div>
+
                     <div>
                         <label className="block text-sm font-medium text-[--color-text-secondary] mb-1">Description</label>
                         <textarea
@@ -68,32 +101,6 @@ export const EditTaskModal: React.FC<EditTaskModalProps> = ({ task, isOpen, onCl
                             placeholder="Add details about this task..."
                             className="w-full bg-[--color-surface-secondary] text-[--color-text-primary] rounded-lg px-4 py-2 border-2 border-transparent focus:border-[--color-primary] focus:outline-none focus:ring-0 resize-none"
                         />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium text-[--color-text-secondary] mb-1">Estimated Pomodoros</label>
-                        <div className="flex items-center gap-4 bg-[--color-surface-secondary] p-3 rounded-lg">
-                            <div className="flex items-center gap-1">
-                                {[1, 2, 3, 4, 5].map((num) => (
-                                    <button
-                                        type="button"
-                                        key={num}
-                                        onClick={() => setEstimate(num)}
-                                        className={`transition-transform hover:scale-110 ${num <= estimate ? 'text-red-500' : 'text-gray-300'}`}
-                                    >
-                                        <TomatoIcon filled={num <= estimate} className="h-6 w-6" />
-                                    </button>
-                                ))}
-                            </div>
-                            <input
-                                type="number"
-                                min="1"
-                                max="10"
-                                value={estimate}
-                                onChange={(e) => setEstimate(parseInt(e.target.value) || 1)}
-                                className="w-16 bg-transparent text-[--color-text-primary] font-bold text-lg border-b border-[--color-border] focus:border-[--color-primary] focus:outline-none text-center"
-                            />
-                        </div>
                     </div>
 
                     <div className="flex justify-end gap-3 mt-6 pt-4 border-t border-[--color-border]">

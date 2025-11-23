@@ -2,7 +2,24 @@
 
 export type TaskStatus = string;
 
-export const DEFAULT_STATUSES: TaskStatus[] = ['To Do', 'In Progress', 'Done'];
+// New interface for Column management
+export interface Column {
+    id: string;
+    title: string;
+    color: string; // Hex code
+    isDefault: boolean;
+}
+
+export const DEFAULT_STATUSES: string[] = ['To Do', 'In Progress', 'Done'];
+
+// Default column configuration for fresh installs or migration
+export const DEFAULT_COLUMNS: Column[] = [
+    { id: 'todo', title: 'To Do', color: '#6366f1', isDefault: true },
+    { id: 'inprogress', title: 'In Progress', color: '#f59e0b', isDefault: true },
+    { id: 'done', title: 'Done', color: '#10b981', isDefault: true }
+];
+
+export type TaskPriority = 1 | 2 | 3 | 4 | 5;
 
 export interface Subtask {
   id: string;
@@ -20,6 +37,7 @@ export interface Task {
   estimatedPomodoros: number; // User's estimate (1-5+)
   completedPomodoros: number; // Actual full sessions finished
   totalTimeSpent: number; // Total minutes spent in focus mode
+  priority?: TaskPriority;
 }
 
 export interface TimerState {

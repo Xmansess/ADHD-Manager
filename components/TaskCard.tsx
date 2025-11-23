@@ -1,6 +1,5 @@
-
 import React, { useState } from 'react';
-import { Task, Subtask, TaskStatus } from '../types';
+import { Task, Subtask, TaskStatus, TaskPriority } from '../types';
 import { breakDownTask } from '../services/geminiService';
 import { TrashIcon, MagicWandIcon, FocusIcon, SubtaskEditIcon, XIcon, TomatoIcon, ClockIcon, PencilIcon } from './Icons';
 
@@ -26,14 +25,21 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, updateTask, deleteTask
         updateTask({ ...task, subtasks: updatedSubtasks });
     };
 
-    const handleSubtaskDelete = (subtaskId: string) => {
-        if (window.confirm('Are you sure you want to delete this sub-task?')) {
-            const updatedSubtasks = task.subtasks.filter(st => st.id !== subtaskId);
-            updateTask({ ...task, subtasks: updatedSubtasks });
+    const handleSubtaskDelete = (subtaskId: string, e?: React.MouseEvent) => {
+        if (e) {
+            e.stopPropagation();
+            e.preventDefault();
         }
+        // Removed window.confirm for smoother UX and to prevent blocking issues
+        const updatedSubtasks = task.subtasks.filter(st => st.id !== subtaskId);
+        updateTask({ ...task, subtasks: updatedSubtasks });
     };
 
-    const handleSubtaskEditStart = (subtask: Subtask) => {
+    const handleSubtaskEditStart = (subtask: Subtask, e?: React.MouseEvent) => {
+        if (e) {
+            e.stopPropagation();
+            e.preventDefault();
+        }
         setEditingSubtaskId(subtask.id);
         setEditingSubtaskText(subtask.text);
     };
@@ -87,6 +93,30 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, updateTask, deleteTask
         return `${m}m`;
     };
 
+    const getPriorityStyles = (p?: TaskPriority) => {
+        const priority = p || 3;
+        switch(priority) {
+            case 1: return 'bg-red-600 text-white'; // Highest
+            case 2: return 'bg-orange-500 text-white';
+            case 3: return 'bg-yellow-400 text-yellow-900';
+            case 4: return 'bg-blue-400 text-white';
+            case 5: return 'bg-slate-300 text-slate-700'; // Lowest
+            default: return 'bg-yellow-400 text-yellow-900'; // Default Medium
+        }
+    };
+    
+    const getPriorityLabel = (p?: TaskPriority) => {
+        const priority = p || 3;
+        const labels = {
+            1: "Highest",
+            2: "High",
+            3: "Medium",
+            4: "Low",
+            5: "Lowest"
+        };
+        return `${priority} - ${labels[priority as keyof typeof labels] || 'Medium'}`;
+    };
+
     const progress = task.subtasks.length > 0
         ? (task.subtasks.filter(st => st.completed).length / task.subtasks.length) * 100
         : task.status === 'Done' ? 100 : 0;
@@ -99,14 +129,22 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, updateTask, deleteTask
         >
             <div className="flex justify-between items-start gap-2 mb-3">
                 <div className="flex-grow min-w-0">
-                     <h3 className="font-semibold text-[--color-text-primary] mb-1 break-words">{task.title}</h3>
+                     <div className="flex items-center gap-2 mb-1">
+                        <div 
+                            className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0 ${getPriorityStyles(task.priority)}`} 
+                            title={`Priority: ${getPriorityLabel(task.priority)}`}
+                        >
+                            {task.priority || 3}
+                        </div>
+                        <h3 className="font-semibold text-[--color-text-primary] break-words leading-tight">{task.title}</h3>
+                     </div>
                      {task.description && (
-                         <p className="text-xs text-[--color-text-secondary] mb-2 line-clamp-2 break-words">{task.description}</p>
+                         <p className="text-xs text-[--color-text-secondary] mb-2 line-clamp-2 break-words pl-4">{task.description}</p>
                      )}
                 </div>
                 <div className="flex items-center flex-shrink-0 bg-[--color-surface] rounded-lg shadow-sm p-0.5 border border-[--color-border] ml-1">
-                    {task.status === 'In Progress' && (
-                         <button onClick={() => onFocus(task)} className="text-gray-400 hover:text-green-500 transition-colors p-1.5" aria-label="Focus on task" title="Focus Mode">
+                    {task.status !== 'Done' && (
+                         <button onClick={() => onFocus(task)} className="text-gray-400 hover:text-[--color-primary] transition-colors p-1.5" aria-label="Focus on task" title="Focus Mode">
                             <FocusIcon />
                         </button>
                     )}
@@ -120,7 +158,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, updateTask, deleteTask
             </div>
 
             {/* Pomodoro & Time Stats */}
-            <div className="flex items-center gap-4 mb-3 text-xs text-[--color-text-secondary]">
+            <div className="flex items-center gap-4 mb-3 text-xs text-[--color-text-secondary] pl-4">
                 <div className="flex items-center gap-1" title={`Estimated: ${task.estimatedPomodoros}, Completed: ${task.completedPomodoros}`}>
                     {[...Array(Math.max(task.estimatedPomodoros, task.completedPomodoros))].map((_, i) => (
                         <button 
@@ -148,7 +186,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, updateTask, deleteTask
             </div>
 
             {task.subtasks.length > 0 && (
-                <div className="my-3">
+                <div className="my-3 pl-4">
                     <div className="w-full bg-[--color-surface-secondary] rounded-full h-2 mb-2">
                         <div className="bg-[--color-primary] h-2 rounded-full transition-all duration-500" style={{ width: `${progress}%` }}></div>
                     </div>
@@ -185,14 +223,16 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, updateTask, deleteTask
                                         </label>
                                         <div className="flex items-center opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
                                             <button
-                                                onClick={() => handleSubtaskEditStart(subtask)}
+                                                type="button"
+                                                onClick={(e) => handleSubtaskEditStart(subtask, e)}
                                                 className="p-1 text-[--color-text-secondary] hover:text-[--color-primary]"
                                                 aria-label="Edit sub-task"
                                             >
                                                 <SubtaskEditIcon />
                                             </button>
                                             <button
-                                                onClick={() => handleSubtaskDelete(subtask.id)}
+                                                type="button"
+                                                onClick={(e) => handleSubtaskDelete(subtask.id, e)}
                                                 className="p-1 text-[--color-text-secondary] hover:text-red-500"
                                                 aria-label="Delete sub-task"
                                             >
@@ -206,7 +246,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, updateTask, deleteTask
                     </div>
                 </div>
             )}
-             <div className="mt-3">
+             <div className="mt-3 pl-4">
                 <input 
                     type="text"
                     value={newSubtask}
